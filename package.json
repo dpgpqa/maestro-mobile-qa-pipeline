@@ -1,0 +1,32 @@
+{
+  "name": "maestro-mobile-qa-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Declarative Mobile QA Automation Pipeline — Maestro YAML flows for Android & iOS with flow validation, JUnit observability dashboard, and AI-assisted QA workflows",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate:flows": "node scripts/validate-flows.mjs",
+    "test:unit": "vitest run tests/unit/",
+    "test:android:smoke": "maestro test -e APP_ID=com.wdiodemoapp --include-tags smoke flows/",
+    "test:android:regression": "maestro test -e APP_ID=com.wdiodemoapp --include-tags regression flows/",
+    "test:android": "maestro test -e APP_ID=com.wdiodemoapp flows/",
+    "test:ios:smoke": "maestro test -e APP_ID=org.wdiodemoapp --include-tags smoke flows/",
+    "test:ios:regression": "maestro test -e APP_ID=org.wdiodemoapp --include-tags regression flows/",
+    "test:ios": "maestro test -e APP_ID=org.wdiodemoapp flows/",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{mjs,js,json,yml,yaml,md}\"",
+    "format:check": "prettier --check \"**/*.{mjs,js,json,yml,yaml,md}\"",
+    "dashboard:build": "node scripts/build-dashboard.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "eslint": "^9.25.0",
+    "eslint-config-prettier": "^10.1.2",
+    "js-yaml": "^4.1.0",
+    "prettier": "^3.5.3",
+    "vitest": "^3.1.2"
+  }
+}

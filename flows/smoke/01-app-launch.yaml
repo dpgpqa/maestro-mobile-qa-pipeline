@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: 'Smoke: Launch app and verify Home screen'
+tags:
+  - smoke
+  - android
+  - ios
+---
+- runFlow: ../subflows/launch-clean.yaml
+- assertVisible: 'Demo app for the appium-boilerplate'
+- assertVisible: 'Login'
+- assertVisible: 'Forms'

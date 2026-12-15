@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: 'Smoke: Authenticate with valid credentials'
+tags:
+  - smoke
+  - android
+  - ios
+---
+- runFlow: ../subflows/launch-clean.yaml
+- runFlow: ../subflows/open-login.yaml
+- tapOn: 'Email'
+- inputText: 'qa.maestro@example.com'
+- tapOn: 'Password'
+- inputText: 'Password123!'
+- hideKeyboard
+- tapOn: 'LOGIN'
+- assertVisible: 'You are logged in!'
+- tapOn: 'OK'

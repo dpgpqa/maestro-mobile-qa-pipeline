@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "mobile-qa": {
+      "command": "npx",
+      "args": ["-y", "@mobilenext/mobile-mcp@latest"],
+      "description": "Mobile MCP server for inspecting live Android/iOS view hierarchies while authoring and debugging Maestro flows."
+    }
+  }
+}

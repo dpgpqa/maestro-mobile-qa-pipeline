@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-lint:
+    name: Validate Maestro Flows & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run validate:flows
+      - run: npm run test:unit
+      - run: npm run lint
+      - run: npm run format:check
+
+  android-maestro:
+    name: Android E2E (Maestro + Emulator)
+    needs: validate-and-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Install Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Download Android Demo App (v2.2.0)
+        run: |
+          mkdir -p apps reports/android
+          curl -sSL -o apps/android.wdio.native.app.v2.2.0.apk \
+            https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/android.wdio.native.app.v2.2.0.apk
+      - name: Run Maestro Flows on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb install -r apps/android.wdio.native.app.v2.2.0.apk
+            export PATH="$PATH:$HOME/.maestro/bin"
+            maestro test --format junit --output reports/android/junit.xml -e APP_ID=com.wdiodemoapp flows/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-android-results
+          path: reports/android/
+          retention-days: 7
+
+  ios-maestro:
+    name: iOS E2E (Maestro + Simulator)
+    needs: validate-and-lint
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Install Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Download iOS Simulator Demo App (v2.2.0)
+        run: |
+          mkdir -p apps reports/ios
+          curl -sSL -o apps/ios-app.zip \
+            https://github.com/webdriverio/native-demo-app/releases/download/v2.2.0/ios.simulator.wdio.native.app.v2.2.0.zip
+          unzip -q apps/ios-app.zip -d apps/
+          APP_PATH=$(find apps -maxdepth 2 -name "*.app" | head -n 1)
+          echo "IOS_APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          echo "Detected iOS app: $APP_PATH"
+      - name: Boot iOS Simulator, Install App & Run Maestro Flows
+        run: |
+          DEVICE_LINE=$(xcrun simctl list devices available | grep -E "iPhone (16|15|14) \(" | head -n 1)
+          DEVICE_UDID=$(echo "$DEVICE_LINE" | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          echo "Booting iOS Simulator: $DEVICE_LINE"
+          xcrun simctl boot "$DEVICE_UDID" || true
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+          xcrun simctl install "$DEVICE_UDID" "$IOS_APP_PATH"
+          export PATH="$PATH:$HOME/.maestro/bin"
+          maestro test --device "$DEVICE_UDID" --format junit --output reports/ios/junit.xml -e APP_ID=org.wdiodemoapp flows/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-ios-results
+          path: reports/ios/
+          retention-days: 7
+
+  deploy-dashboard:
+    name: Deploy Maestro Mobile QA Hub to GitHub Pages
+    needs: [validate-and-lint, android-maestro, ios-maestro]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: maestro-android-results
+          path: artifacts/android
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: maestro-ios-results
+          path: artifacts/ios
+        continue-on-error: true
+      - name: Build Maestro Mobile QA Dashboard
+        run: node scripts/build-dashboard.mjs
+        env:
+          ARTIFACTS_DIR: artifacts
+          OUTPUT_DIR: merged-reports
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_ACTOR: ${{ github.actor }}
+      - run: touch merged-reports/.nojekyll
+      - uses: actions/configure-pages@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: merged-reports
+      - id: deployment
+        uses: actions/deploy-pages@v4

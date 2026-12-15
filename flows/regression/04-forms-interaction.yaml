@@ -1,0 +1,30 @@
+appId: ${APP_ID}
+name: 'Regression: Native Forms input, switch, and alert'
+tags:
+  - regression
+  - android
+  - ios
+---
+- runFlow: ../subflows/launch-clean.yaml
+- tapOn: 'Forms'
+- assertVisible: 'Form components'
+- tapOn: 'Type something'
+- inputText: 'Maestro QA'
+- hideKeyboard
+- assertVisible: 'Maestro QA'
+- assertVisible: 'Click to turn the switch ON'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: 'switch'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: 'switch'
+- assertVisible: 'Click to turn the switch OFF'
+- tapOn: 'Active'
+- assertVisible: 'This button is active'
+- tapOn: 'OK'

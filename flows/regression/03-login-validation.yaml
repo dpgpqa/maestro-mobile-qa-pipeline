@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: 'Regression: Login form validation errors'
+tags:
+  - regression
+  - android
+  - ios
+---
+- runFlow: ../subflows/launch-clean.yaml
+- runFlow: ../subflows/open-login.yaml
+- tapOn: 'Email'
+- inputText: 'invalid-email'
+- tapOn: 'Password'
+- inputText: '123'
+- hideKeyboard
+- tapOn: 'LOGIN'
+- assertVisible: 'Please enter a valid email address'
+- assertVisible: 'Please enter at least 8 characters'
