@@ -2,4 +2,8 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
-- assertVisible: 'WEBDRIVER'
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: 'WEBDRIVER'
+    timeout: 30000
