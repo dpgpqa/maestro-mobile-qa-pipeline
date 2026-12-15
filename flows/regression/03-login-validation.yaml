@@ -12,6 +12,6 @@ tags:
 - tapOn: 'Password'
 - inputText: '123'
 - hideKeyboard
-- tapOn: 'LOGIN'
+- runFlow: ../subflows/submit-login.yaml
 - assertVisible: 'Please enter a valid email address'
 - assertVisible: 'Please enter at least 8 characters'

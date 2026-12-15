@@ -12,6 +12,6 @@ tags:
 - tapOn: 'Password'
 - inputText: 'Password123!'
 - hideKeyboard
-- tapOn: 'LOGIN'
+- runFlow: ../subflows/submit-login.yaml
 - assertVisible: 'You are logged in!'
 - tapOn: 'OK'
