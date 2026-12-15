@@ -105,7 +105,8 @@ jobs:
           xcrun simctl bootstatus "$DEVICE_UDID" -b
           xcrun simctl install "$DEVICE_UDID" "$IOS_APP_PATH"
           export PATH="$PATH:$HOME/.maestro/bin"
-          maestro test --device "$DEVICE_UDID" --format junit --output reports/ios/junit.xml -e APP_ID=org.wdiodemoapp flows/
+          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 \
+            maestro test --device "$DEVICE_UDID" --format junit --output reports/ios/junit.xml -e APP_ID=org.wdiodemoapp flows/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
