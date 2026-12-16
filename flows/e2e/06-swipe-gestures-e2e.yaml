@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: 'E2E: Swipe horizontal carousel & scroll gesture'
+tags:
+  - e2e
+  - android
+  - ios
+---
+- runFlow: ../subflows/launch-clean.yaml
+- runFlow: ../subflows/open-swipe.yaml
+- swipe:
+    direction: LEFT
+    duration: 450
+- assertVisible: 'GREAT COMMUNITY'
+- scrollUntilVisible:
+    element: 'You found me!!!'
+    direction: DOWN
+    timeout: 20000
+- assertVisible: 'You found me!!!'

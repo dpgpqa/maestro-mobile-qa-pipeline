@@ -1,5 +1,6 @@
 flows:
   - smoke/*
   - regression/*
+  - e2e/*
 executionOrder:
   continueOnFailure: true

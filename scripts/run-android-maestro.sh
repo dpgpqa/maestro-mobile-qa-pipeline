@@ -8,7 +8,7 @@ mkdir -p reports/android/videos
 export PATH="$PATH:$HOME/.maestro/bin"
 
 FAIL=0
-for FLOW in flows/smoke/*.yaml flows/regression/*.yaml; do
+for FLOW in flows/smoke/*.yaml flows/regression/*.yaml flows/e2e/*.yaml; do
   NAME=$(basename "$FLOW" .yaml)
   echo "=== Running & recording Android flow: $NAME ==="
   adb shell screenrecord --bit-rate 2000000 --time-limit 180 "/sdcard/${NAME}.mp4" &

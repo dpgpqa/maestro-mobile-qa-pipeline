@@ -104,7 +104,7 @@ jobs:
           mkdir -p reports/ios/videos
           export PATH="$PATH:$HOME/.maestro/bin"
           FAIL=0
-          for FLOW in flows/smoke/*.yaml flows/regression/*.yaml; do
+          for FLOW in flows/smoke/*.yaml flows/regression/*.yaml flows/e2e/*.yaml; do
             NAME=$(basename "$FLOW" .yaml)
             xcrun simctl io "$DEVICE_UDID" recordVideo --codec=h264 --force "reports/ios/videos/${NAME}.mp4" &
             REC_PID=$!

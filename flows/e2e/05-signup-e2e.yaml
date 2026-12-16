@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: 'E2E: Dynamic Sign-Up flow with JS-generated credentials'
+tags:
+  - e2e
+  - android
+  - ios
+---
+- runScript: ../../scripts/generate-test-data.js
+- runFlow: ../subflows/launch-clean.yaml
+- runFlow: ../subflows/open-login.yaml
+- tapOn: 'Sign up'
+- tapOn: 'Email'
+- inputText: ${output.email}
+- tapOn: 'Password'
+- inputText: ${output.password}
+- tapOn: 'Confirm password'
+- inputText: ${output.password}
+- hideKeyboard
+- runFlow: ../subflows/submit-signup.yaml
+- assertVisible: 'You successfully signed up!'
+- tapOn: 'OK'

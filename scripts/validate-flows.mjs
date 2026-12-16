@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
 const FLOWS_DIR = path.resolve(process.cwd(), 'flows');
+const ALLOWED_SUITE_TAGS = new Set(['smoke', 'regression', 'e2e']);
+const AMBIGUOUS_TAPS = new Set(['LOGIN', 'SIGN UP']);
 
 function collectYamlFiles(dir) {
   const files = [];
@@ -33,11 +35,26 @@ export function validateFlowFile(filePath) {
   const [header, commands] = docs;
   if (!header || typeof header !== 'object' || !header.appId) {
     errors.push(`${rel}: missing required 'appId' in flow header`);
+  } else if (header.appId !== '${APP_ID}') {
+    errors.push(`${rel}: appId must be parameterized as '\${APP_ID}' (found '${header.appId}')`);
   }
 
   const isSubflow = rel.includes(`${path.sep}subflows${path.sep}`) || rel.includes('/subflows/');
-  if (!isSubflow && (!Array.isArray(header?.tags) || header.tags.length === 0)) {
-    errors.push(`${rel}: top-level flows must declare at least one tag (e.g. smoke, regression)`);
+  if (!isSubflow) {
+    if (!header?.name || typeof header.name !== 'string') {
+      errors.push(`${rel}: top-level flows must declare a descriptive 'name'`);
+    }
+    if (!Array.isArray(header?.tags) || header.tags.length === 0) {
+      errors.push(`${rel}: top-level flows must declare tags (smoke, regression, or e2e)`);
+    } else {
+      const hasSuiteTag = header.tags.some((t) => ALLOWED_SUITE_TAGS.has(t));
+      if (!hasSuiteTag) {
+        errors.push(`${rel}: top-level flows must include a suite tag (smoke, regression, or e2e)`);
+      }
+      if (!header.tags.includes('android') || !header.tags.includes('ios')) {
+        errors.push(`${rel}: cross-platform flows must declare both 'android' and 'ios' tags`);
+      }
+    }
   }
 
   if (!Array.isArray(commands) || commands.length === 0) {
@@ -46,11 +63,23 @@ export function validateFlowFile(filePath) {
   }
 
   for (const step of commands) {
-    if (step && typeof step === 'object' && typeof step.runFlow === 'string') {
+    if (!step || typeof step !== 'object') continue;
+    if (typeof step.runFlow === 'string') {
       const target = path.resolve(path.dirname(filePath), step.runFlow);
       if (!fs.existsSync(target)) {
         errors.push(`${rel}: referenced subflow does not exist -> ${step.runFlow}`);
       }
+    }
+    if (typeof step.runScript === 'string') {
+      const target = path.resolve(path.dirname(filePath), step.runScript);
+      if (!fs.existsSync(target)) {
+        errors.push(`${rel}: referenced JS script does not exist -> ${step.runScript}`);
+      }
+    }
+    if (typeof step.tapOn === 'string' && AMBIGUOUS_TAPS.has(step.tapOn)) {
+      errors.push(
+        `${rel}: ambiguous bare tapOn '${step.tapOn}' — use submit-login.yaml or submit-signup.yaml subflow`
+      );
     }
   }
 
@@ -69,8 +98,8 @@ export function validateAllFlows(dir = FLOWS_DIR) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { fileCount, errors } = validateAllFlows();
   if (errors.length > 0) {
-    for (const err of errors) console.error(`FAIL: ${err}`);
+    for (const err of errors) console.error(`GUARDRAIL FAIL: ${err}`);
     process.exit(1);
   }
-  console.log(`Validated ${fileCount} Maestro flows — 0 errors.`);
+  console.log(`Validated ${fileCount} Maestro flows & guardrails — 0 violations.`);
 }
