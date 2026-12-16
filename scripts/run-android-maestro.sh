@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+adb shell settings put global anr_show_background 0 || true
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
 adb install -r apps/android.wdio.native.app.v2.2.0.apk
 mkdir -p reports/android/videos
 export PATH="$PATH:$HOME/.maestro/bin"
