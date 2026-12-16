@@ -63,8 +63,23 @@ jobs:
           disable-animations: true
           script: |
             adb install -r apps/android.wdio.native.app.v2.2.0.apk
+            mkdir -p reports/android/videos
             export PATH="$PATH:$HOME/.maestro/bin"
-            maestro test --format junit --output reports/android/junit.xml -e APP_ID=com.wdiodemoapp flows/
+            FAIL=0
+            for FLOW in flows/smoke/*.yaml flows/regression/*.yaml; do
+              NAME=$(basename "$FLOW" .yaml)
+              adb shell screenrecord --bit-rate 2000000 --time-limit 180 "/sdcard/${NAME}.mp4" &
+              REC_PID=$!
+              if ! MAESTRO_CLI_NO_ANALYTICS=1 maestro test --format junit --output "reports/android/junit-${NAME}.xml" -e APP_ID=com.wdiodemoapp "$FLOW"; then
+                FAIL=1
+              fi
+              adb shell pkill -SIGINT screenrecord || true
+              wait $REC_PID 2>/dev/null || true
+              sleep 2
+              adb pull "/sdcard/${NAME}.mp4" "reports/android/videos/${NAME}.mp4" || true
+              adb shell rm -f "/sdcard/${NAME}.mp4" || true
+            done
+            exit $FAIL
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -104,9 +119,21 @@ jobs:
           xcrun simctl boot "$DEVICE_UDID" || true
           xcrun simctl bootstatus "$DEVICE_UDID" -b
           xcrun simctl install "$DEVICE_UDID" "$IOS_APP_PATH"
+          mkdir -p reports/ios/videos
           export PATH="$PATH:$HOME/.maestro/bin"
-          MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 \
-            maestro test --device "$DEVICE_UDID" --format junit --output reports/ios/junit.xml -e APP_ID=org.wdiodemoapp flows/
+          FAIL=0
+          for FLOW in flows/smoke/*.yaml flows/regression/*.yaml; do
+            NAME=$(basename "$FLOW" .yaml)
+            xcrun simctl io "$DEVICE_UDID" recordVideo --codec=h264 --force "reports/ios/videos/${NAME}.mp4" &
+            REC_PID=$!
+            if ! MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=120000 \
+              maestro test --device "$DEVICE_UDID" --format junit --output "reports/ios/junit-${NAME}.xml" -e APP_ID=org.wdiodemoapp "$FLOW"; then
+              FAIL=1
+            fi
+            kill -INT "$REC_PID" 2>/dev/null || true
+            wait "$REC_PID" 2>/dev/null || true
+          done
+          exit $FAIL
       - uses: actions/upload-artifact@v4
         if: always()
         with:

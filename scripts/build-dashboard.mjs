@@ -12,32 +12,68 @@ const SHORT_SHA = SHA.slice(0, 7);
 const RUN_ID = process.env.GITHUB_RUN_ID || 'local';
 const ACTOR = process.env.GITHUB_ACTOR || 'local';
 
-function parseJunitXml(filePath) {
+function findFiles(dir, ext) {
+  const results = [];
+  if (!fs.existsSync(dir)) return results;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) results.push(...findFiles(full, ext));
+    else if (entry.name.endsWith(ext)) results.push(full);
+  }
+  return results;
+}
+
+function parseJunitDir(dirPath) {
   const summary = { total: 0, passed: 0, failed: 0, durationSec: 0, cases: [] };
-  if (!fs.existsSync(filePath)) return summary;
-  const xml = fs.readFileSync(filePath, 'utf8');
-  const tcRegex = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
-  let match;
-  while ((match = tcRegex.exec(xml)) !== null) {
-    const attrs = match[1] || '';
-    const body = match[2] || '';
-    const nameMatch = attrs.match(/\bname="([^"]+)"/);
-    const timeMatch = attrs.match(/\btime="([^"]+)"/);
-    const statusMatch = attrs.match(/\bstatus="([^"]+)"/);
-    const isFailed =
-      /<failure\b|<error\b/.test(body) || (statusMatch && statusMatch[1].toUpperCase() === 'ERROR');
-    const sec = Number(timeMatch ? timeMatch[1] : 0) || 0;
-    summary.total += 1;
-    if (isFailed) summary.failed += 1;
-    else summary.passed += 1;
-    summary.durationSec += sec;
-    summary.cases.push({
-      name: nameMatch ? nameMatch[1] : 'Maestro Flow',
-      state: isFailed ? 'failed' : 'passed',
-      durationSec: sec,
-    });
+  for (const filePath of findFiles(dirPath, '.xml').sort()) {
+    const xml = fs.readFileSync(filePath, 'utf8');
+    const tcRegex = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+    let match;
+    while ((match = tcRegex.exec(xml)) !== null) {
+      const attrs = match[1] || '';
+      const body = match[2] || '';
+      const nameMatch = attrs.match(/\bname="([^"]+)"/);
+      const timeMatch = attrs.match(/\btime="([^"]+)"/);
+      const statusMatch = attrs.match(/\bstatus="([^"]+)"/);
+      const isFailed =
+        /<failure\b|<error\b/.test(body) ||
+        (statusMatch && statusMatch[1].toUpperCase() === 'ERROR');
+      const sec = Number(timeMatch ? timeMatch[1] : 0) || 0;
+      summary.total += 1;
+      if (isFailed) summary.failed += 1;
+      else summary.passed += 1;
+      summary.durationSec += sec;
+      summary.cases.push({
+        name: nameMatch ? nameMatch[1] : 'Maestro Flow',
+        state: isFailed ? 'failed' : 'passed',
+        durationSec: sec,
+      });
+    }
   }
   return summary;
+}
+
+function collectVideos(sourceDir, platform) {
+  const files = findFiles(sourceDir, '.mp4').sort();
+  if (files.length === 0) return [];
+  const destDir = path.join(OUTPUT_DIR, 'videos', platform);
+  fs.mkdirSync(destDir, { recursive: true });
+  return files.map((src) => {
+    const name = path.basename(src);
+    fs.copyFileSync(src, path.join(destDir, name));
+    const label = name
+      .replace(/\.mp4$/, '')
+      .replace(/^\d+-/, '')
+      .replace(/-/g, ' ')
+      .replace(/^\w/, (c) => c.toUpperCase());
+    return {
+      platform: platform === 'ios' ? 'iOS' : 'Android',
+      platformKey: platform,
+      name,
+      label,
+      relPath: `./videos/${platform}/${name}`,
+    };
+  });
 }
 
 function fmtSec(sec) {
@@ -46,8 +82,14 @@ function fmtSec(sec) {
   return `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
 }
 
-const android = parseJunitXml(path.join(ARTIFACTS_DIR, 'android', 'junit.xml'));
-const ios = parseJunitXml(path.join(ARTIFACTS_DIR, 'ios', 'junit.xml'));
+const android = parseJunitDir(path.join(ARTIFACTS_DIR, 'android'));
+const ios = parseJunitDir(path.join(ARTIFACTS_DIR, 'ios'));
+
+fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+const videos = [
+  ...collectVideos(path.join(ARTIFACTS_DIR, 'android'), 'android'),
+  ...collectVideos(path.join(ARTIFACTS_DIR, 'ios'), 'ios'),
+];
 
 const platforms = [
   {
@@ -119,6 +161,24 @@ const rowsHtml = allCases
   )
   .join('\n');
 
+const videosHtml = videos
+  .map(
+    (v) => `
+      <div class="card video-card" data-platform="${v.platformKey}">
+        <video controls preload="metadata" playsinline>
+          <source src="${v.relPath}#t=0.5" type="video/mp4" />
+        </video>
+        <div class="video-meta">
+          <div class="video-head">
+            <span class="video-title" title="${v.label}">${v.label}</span>
+            <span class="tag">${v.platform}</span>
+          </div>
+          <p class="video-file mono" title="${v.name}">${v.name}</p>
+        </div>
+      </div>`
+  )
+  .join('\n');
+
 const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -164,7 +224,18 @@ const html = `<!DOCTYPE html>
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; font-size: 12px; }
     .right { text-align: right; }
-    .tag { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-size: 12px; color: var(--muted); }
+    .tag { padding: 2px 8px; border-radius: 6px; background: var(--surface-2); font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .video-head-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .filter-btn.active { background: #10b981; color: #052e16; border-color: #10b981; }
+    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .video-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+    .video-card video { width: 100%; max-height: 360px; background: #020617; border-bottom: 1px solid var(--border); object-fit: contain; }
+    .video-meta { padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .video-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .video-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .video-file { margin: 0; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -231,7 +302,32 @@ const html = `<!DOCTYPE html>
         </table>
       </div>
     </section>
+    <section class="card">
+      <div class="video-head-bar">
+        <div>
+          <h2 style="margin:0;font-size:15px;">Evidencia en Video (Android &amp; iOS)</h2>
+          <p style="margin:2px 0 0;font-size:12px;color:var(--muted);">${videos.length} grabaciones capturadas automáticamente en CI</p>
+        </div>
+        <div class="filter-group">
+          <button class="filter-btn active" onclick="filterVideos('all', this)">Todos (${videos.length})</button>
+          <button class="filter-btn" onclick="filterVideos('android', this)">Android (${videos.filter((v) => v.platformKey === 'android').length})</button>
+          <button class="filter-btn" onclick="filterVideos('ios', this)">iOS (${videos.filter((v) => v.platformKey === 'ios').length})</button>
+        </div>
+      </div>
+      <div class="video-grid">
+        ${videosHtml || '<p style="color:var(--muted);font-size:13px;margin:0;">Sin videos en esta corrida.</p>'}
+      </div>
+    </section>
   </main>
+  <script>
+    function filterVideos(platform, btn) {
+      document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.video-card').forEach((card) => {
+        card.style.display = platform === 'all' || card.dataset.platform === platform ? 'flex' : 'none';
+      });
+    }
+  </script>
 </body>
 </html>`;
 
