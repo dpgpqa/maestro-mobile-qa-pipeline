@@ -14,7 +14,7 @@ tags:
     duration: 500
 - assertVisible: 'GREAT COMMUNITY'
 - swipe:
-    start: 15%, 68%
+    start: 25%, 68%
     end: 85%, 68%
     duration: 500
 - assertVisible: 'FULLY OPEN SOURCE'

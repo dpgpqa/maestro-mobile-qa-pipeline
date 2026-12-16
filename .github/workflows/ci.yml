@@ -109,7 +109,11 @@ jobs:
             fi
           done
           xcrun simctl shutdown "$DEVICE_UDID" || true
-          xcrun simctl boot "$DEVICE_UDID" || true
+          for i in $(seq 1 20); do
+            xcrun simctl list devices | grep "$DEVICE_UDID" | grep -q "(Shutdown)" && break
+            sleep 1
+          done
+          xcrun simctl boot "$DEVICE_UDID"
           xcrun simctl bootstatus "$DEVICE_UDID" -b
           xcrun simctl install "$DEVICE_UDID" "$IOS_APP_PATH"
           mkdir -p reports/ios/videos
