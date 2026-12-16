@@ -8,14 +8,17 @@ tags:
 - runFlow: ../subflows/launch-clean.yaml
 - runFlow: ../subflows/open-swipe.yaml
 - swipe:
-    direction: LEFT
-    duration: 450
+    start: 85%, 68%
+    end: 15%, 68%
+    duration: 500
 - assertVisible: 'GREAT COMMUNITY'
 - swipe:
-    direction: LEFT
-    duration: 450
+    start: 85%, 68%
+    end: 15%, 68%
+    duration: 500
 - assertVisible: 'JS.FOUNDATION'
 - swipe:
-    direction: RIGHT
-    duration: 450
+    start: 15%, 68%
+    end: 85%, 68%
+    duration: 500
 - assertVisible: 'GREAT COMMUNITY'
