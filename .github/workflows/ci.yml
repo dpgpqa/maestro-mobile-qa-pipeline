@@ -100,18 +100,20 @@ jobs:
           echo "Booting iOS Simulator: $DEVICE_LINE"
           xcrun simctl boot "$DEVICE_UDID" || true
           xcrun simctl bootstatus "$DEVICE_UDID" -b
-          # Disable iOS Strong Password AutoFill yellow overlay that blocks Sign-Up secureTextEntry fields
-          for PLIST in \
-            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
-            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"; do
-            if [ -f "$PLIST" ]; then
-              plutil -replace restrictedBool.allowPasswordAutoFill.value -bool NO "$PLIST" || true
-            fi
-          done
+          # Shut down before patching plists so Apple's profiled daemon cannot overwrite allowPasswordAutoFill=NO on exit
           xcrun simctl shutdown "$DEVICE_UDID" || true
           for i in $(seq 1 20); do
             xcrun simctl list devices | grep "$DEVICE_UDID" | grep -q "(Shutdown)" && break
             sleep 1
+          done
+          for PLIST in \
+            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
+            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Library/UserConfigurationProfiles/PublicInfo/PublicEffectiveUserSettings.plist" \
+            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"; do
+            if [ -f "$PLIST" ]; then
+              echo "Disabling allowPasswordAutoFill in $PLIST"
+              plutil -replace restrictedBool.allowPasswordAutoFill.value -bool NO "$PLIST" || true
+            fi
           done
           xcrun simctl boot "$DEVICE_UDID"
           xcrun simctl bootstatus "$DEVICE_UDID" -b
