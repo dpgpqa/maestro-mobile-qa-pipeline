@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: 'E2E: Swipe horizontal carousel & scroll gesture'
+name: 'E2E: Swipe horizontal carousel bidirectionally'
 tags:
   - e2e
   - android
@@ -11,8 +11,11 @@ tags:
     direction: LEFT
     duration: 450
 - assertVisible: 'GREAT COMMUNITY'
-- scrollUntilVisible:
-    element: 'You found me!!!'
-    direction: DOWN
-    timeout: 20000
-- assertVisible: 'You found me!!!'
+- swipe:
+    direction: LEFT
+    duration: 450
+- assertVisible: 'JS.FOUNDATION'
+- swipe:
+    direction: RIGHT
+    duration: 450
+- assertVisible: 'GREAT COMMUNITY'

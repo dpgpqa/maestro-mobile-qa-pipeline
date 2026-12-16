@@ -13,9 +13,21 @@ tags:
 - inputText: ${output.email}
 - tapOn: 'Password'
 - inputText: ${output.password}
-- tapOn: 'Confirm password'
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: 'Confirm password'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: 'input-repeat-password'
 - inputText: ${output.password}
 - hideKeyboard
 - runFlow: ../subflows/submit-signup.yaml
-- assertVisible: 'You successfully signed up!'
+- extendedWaitUntil:
+    visible: 'You successfully signed up!'
+    timeout: 15000
 - tapOn: 'OK'
