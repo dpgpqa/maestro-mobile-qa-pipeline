@@ -100,6 +100,17 @@ jobs:
           echo "Booting iOS Simulator: $DEVICE_LINE"
           xcrun simctl boot "$DEVICE_UDID" || true
           xcrun simctl bootstatus "$DEVICE_UDID" -b
+          # Disable iOS Strong Password AutoFill yellow overlay that blocks Sign-Up secureTextEntry fields
+          for PLIST in \
+            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Library/UserConfigurationProfiles/EffectiveUserSettings.plist" \
+            "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_UDID/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"; do
+            if [ -f "$PLIST" ]; then
+              plutil -replace restrictedBool.allowPasswordAutoFill.value -bool NO "$PLIST" || true
+            fi
+          done
+          xcrun simctl shutdown "$DEVICE_UDID" || true
+          xcrun simctl boot "$DEVICE_UDID" || true
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
           xcrun simctl install "$DEVICE_UDID" "$IOS_APP_PATH"
           mkdir -p reports/ios/videos
           export PATH="$PATH:$HOME/.maestro/bin"

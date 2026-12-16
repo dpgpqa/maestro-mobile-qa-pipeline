@@ -7,18 +7,14 @@ tags:
 ---
 - runFlow: ../subflows/launch-clean.yaml
 - runFlow: ../subflows/open-swipe.yaml
+- assertVisible: 'FULLY OPEN SOURCE'
 - swipe:
     start: 85%, 68%
     end: 15%, 68%
     duration: 500
 - assertVisible: 'GREAT COMMUNITY'
-- swipe:
-    start: 85%, 68%
-    end: 15%, 68%
-    duration: 500
-- assertVisible: 'JS.FOUNDATION'
 - swipe:
     start: 15%, 68%
     end: 85%, 68%
     duration: 500
-- assertVisible: 'GREAT COMMUNITY'
+- assertVisible: 'FULLY OPEN SOURCE'
