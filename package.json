@@ -19,13 +19,25 @@
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{mjs,js,json,yml,yaml,md}\"",
     "format:check": "prettier --check \"**/*.{mjs,js,json,yml,yaml,md}\"",
-    "dashboard:build": "node scripts/build-dashboard.mjs"
+    "dashboard:build": "node scripts/build-dashboard.mjs",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{mjs,js}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,yml,yaml,md}": [
+      "prettier --write"
+    ]
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
     "eslint": "^9.25.0",
     "eslint-config-prettier": "^10.1.2",
+    "husky": "^9.1.7",
     "js-yaml": "^4.1.0",
+    "lint-staged": "^15.5.0",
     "prettier": "^3.5.3",
     "vitest": "^3.1.2"
   }
