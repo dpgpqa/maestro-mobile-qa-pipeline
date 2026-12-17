@@ -19,21 +19,22 @@ The template ships **pre-wired against the open-source [WebdriverIO Native Demo 
 
 1. [Philosophy](#philosophy)
 2. [What You Get](#what-you-get)
-3. [Quick Start](#quick-start)
-4. [Project Layout](#project-layout)
-5. [Modular Flows & Subflows](#modular-flows--subflows)
-6. [Static Flow Linter & Validation](#static-flow-linter--validation)
-7. [Tagging Strategy](#tagging-strategy)
-8. [CLI Reference](#cli-reference)
-9. [Best Practices & Guardrails](#best-practices--guardrails)
-10. [Branch Protection & Merge Workflow](#branch-protection--merge-workflow)
-11. [Security](#security)
-12. [CI / CD & Live Video Reports](#ci--cd--live-video-reports)
-13. [Scripts](#scripts)
-14. [Pre-commit Hooks](#pre-commit-hooks)
-15. [Adapting to Your App](#adapting-to-your-app)
-16. [Using with AI (CLAUDE.md, Agents, Skills & MCP)](#using-with-ai-claudemd-agents-skills--mcp)
-17. [License](#license)
+3. [Test Plan](#test-plan)
+4. [Quick Start](#quick-start)
+5. [Project Layout](#project-layout)
+6. [Modular Flows & Subflows](#modular-flows--subflows)
+7. [Static Flow Linter & Validation](#static-flow-linter--validation)
+8. [Tagging Strategy](#tagging-strategy)
+9. [CLI Reference](#cli-reference)
+10. [Best Practices & Guardrails](#best-practices--guardrails)
+11. [Branch Protection & Merge Workflow](#branch-protection--merge-workflow)
+12. [Security](#security)
+13. [CI / CD & Live Video Reports](#ci--cd--live-video-reports)
+14. [Scripts](#scripts)
+15. [Pre-commit Hooks](#pre-commit-hooks)
+16. [Adapting to Your App](#adapting-to-your-app)
+17. [Using with AI (CLAUDE.md, Agents, Skills & MCP)](#using-with-ai-claudemd-agents-skills--mcp)
+18. [License](#license)
 
 ---
 
@@ -58,6 +59,38 @@ The template ships **pre-wired against the open-source [WebdriverIO Native Demo 
 | **Live Dashboard**      | `scripts/build-dashboard.mjs` parses JUnit XML + embeds video gallery              | GitHub Pages                            |
 | **Code Quality**        | ESLint, Prettier, Husky, lint-staged, Dependabot, `npm audit`                      | Pre-commit + CI                         |
 | **AI QA Workflows**     | `CLAUDE.md`, `agents/`, `skills/`, `commands/`, `.mcp.json`                        | Claude Code / Antigravity / MCP clients |
+
+---
+
+## Test Plan
+
+### Scope & Target Application
+
+- **App Under Test (AUT):** [WebdriverIO Native Demo App v2.2.0](https://github.com/webdriverio/native-demo-app) (`com.wdiodemoapp` on Android API 34 Emulator, `org.wdiodemoapp` on iOS 18 Simulator).
+- **Coverage (14 mobile E2E executions + static guardrail suite per CI run):** 7 flows executed on Android + 7 identical parameterized flows on iOS, each producing JUnit XML and an H.264 `.mp4` recording.
+
+### Test Case Matrix
+
+| ID      | Suite / Tag  | Flow                                                   | Platform      | Key Assertions                                                                                         | Flow File                                    |
+| :------ | :----------- | :----------------------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------- | :------------------------------------------- |
+| `MF-01` | `smoke`      | Launch app & verify Home screen                        | Android & iOS | `assertVisible` for Home subtitle, `'Login'`, and `'Forms'` tabs                                       | `flows/smoke/01-app-launch.yaml`             |
+| `MF-02` | `smoke`      | Authenticate with valid credentials                    | Android & iOS | `assertVisible: 'You are logged in!'` + dismiss `'OK'`                                                 | `flows/smoke/02-login-valid.yaml`            |
+| `MF-03` | `regression` | Login form validation errors                           | Android & iOS | `'Please enter a valid email address'` & `'Please enter at least 8 characters'`                        | `flows/regression/03-login-validation.yaml`  |
+| `MF-04` | `regression` | Native Forms input, switch & alert                     | Android & iOS | Mirrors `'Maestro QA'`, toggles switch `ON` → `OFF`, verifies `'This button is active'`                | `flows/regression/04-forms-interaction.yaml` |
+| `MF-05` | `e2e`        | Dynamic Sign-Up with GraalJS data                      | Android & iOS | `runScript` generates unique credentials; `extendedWaitUntil` for `'You successfully signed up!'`      | `flows/e2e/05-signup-e2e.yaml`               |
+| `MF-06` | `e2e`        | Bidirectional carousel swipe gestures                  | Android & iOS | `'FULLY OPEN SOURCE'` → swipe left `'GREAT COMMUNITY'` → swipe right `'FULLY OPEN SOURCE'`             | `flows/e2e/06-swipe-gestures-e2e.yaml`       |
+| `MF-07` | `e2e`        | Full cross-tab journey (`Login → Forms → Drag → Home`) | Android & iOS | Verifies login alert, dynamic `${output.formText}`, Active alert, `'Drag and Drop'`, and `'WEBDRIVER'` | `flows/e2e/07-full-app-journey-e2e.yaml`     |
+
+### Entry & Exit Criteria
+
+- **Entry Criteria:** `npm run validate:flows` passes with 0 guardrail violations across all 13 YAML files (7 flows + 6 subflows), `npm run test:unit`, `npm run lint`, and `npm run format:check` all green.
+- **Exit Criteria:** 7/7 Android flows + 7/7 iOS flows PASS with JUnit XML and all 14 `.mp4` videos published live on the [Maestro Mobile QA Hub](https://dpgpqa.github.io/maestro-mobile-qa-pipeline/).
+
+### Risk Mitigation
+
+- **State isolation:** Every flow starts via `flows/subflows/launch-clean.yaml` (`clearState: true` + `permissions: all: allow`).
+- **iOS 18 Strong Password AutoFill overlay:** CI patches `restrictedBool.allowPasswordAutoFill.value = NO` across all 3 Simulator plists while the simulator is shut down before running Maestro.
+- **Android system edge gestures & ANR:** Swipe gestures avoid the left system Back zone (`start: 25%, 68%`), and `scripts/run-android-maestro.sh` suppresses background ANR popups.
 
 ---
 
@@ -100,15 +133,23 @@ maestro-mobile-qa-pipeline/
 │   ├── subflows/
 │   │   ├── launch-clean.yaml           # Clean launch + permissions + 30s splash wait
 │   │   ├── open-login.yaml             # Navigate to Login form
-│   │   └── submit-login.yaml           # Cross-platform button-LOGIN disambiguation
+│   │   ├── open-swipe.yaml             # Navigate to Swipe carousel screen
+│   │   ├── open-drag.yaml              # Navigate to Drag & Drop screen
+│   │   ├── submit-login.yaml           # Cross-platform button-LOGIN disambiguation
+│   │   └── submit-signup.yaml          # Cross-platform button-SIGN UP disambiguation
 │   ├── smoke/
 │   │   ├── 01-app-launch.yaml          # App launch & Home screen verification
 │   │   └── 02-login-valid.yaml         # Valid login & native alert confirmation
-│   └── regression/
-│       ├── 03-login-validation.yaml    # Email & password validation messages
-│       └── 04-forms-interaction.yaml   # Text input, native switch & Active button alert
+│   ├── regression/
+│   │   ├── 03-login-validation.yaml    # Email & password validation messages
+│   │   └── 04-forms-interaction.yaml   # Text input, native switch & Active button alert
+│   └── e2e/
+│       ├── 05-signup-e2e.yaml          # Dynamic Sign-Up with GraalJS test data
+│       ├── 06-swipe-gestures-e2e.yaml  # Bidirectional horizontal carousel swipes
+│       └── 07-full-app-journey-e2e.yaml # Full Login -> Forms -> Drag -> Home journey
 ├── scripts/
-│   ├── validate-flows.mjs              # Static YAML schema, tag & subflow reference validator
+│   ├── generate-test-data.js           # GraalJS dynamic test data generator for runScript
+│   ├── validate-flows.mjs              # Static YAML schema, guardrail, tag & subflow validator
 │   ├── run-android-maestro.sh          # Runs each Android flow with per-flow screenrecord + ANR guard
 │   └── build-dashboard.mjs             # Parses JUnit XML + copies MP4s -> GitHub Pages Hub
 ├── tests/unit/
@@ -175,11 +216,12 @@ appId: ${APP_ID}
 
 ## Tagging Strategy
 
-| Tag               | Purpose                                   | Example                       |
-| :---------------- | :---------------------------------------- | :---------------------------- |
-| `smoke`           | Critical app launch & login paths         | `npm run test:android:smoke`  |
-| `regression`      | Form validation, switches & native alerts | `npm run test:ios:regression` |
-| `android` / `ios` | Platform targeting & CI filtering         | `--include-tags android`      |
+| Tag               | Purpose                                    | Example                       |
+| :---------------- | :----------------------------------------- | :---------------------------- |
+| `smoke`           | Critical app launch & login paths          | `npm run test:android:smoke`  |
+| `regression`      | Form validation, switches & native alerts  | `npm run test:ios:regression` |
+| `e2e`             | Sign-Up, Swipe gestures & full app journey | `npm run test:android:e2e`    |
+| `android` / `ios` | Platform targeting & CI filtering          | `--include-tags android`      |
 
 ---
 
@@ -243,7 +285,7 @@ Every push to `main` executes:
 1. **`Validate Maestro Flows & Lint`** (`ubuntu-latest`)
 2. **`Android E2E (Maestro + Emulator)`** (`ubuntu-latest` + KVM + Android Emulator API 34) — records `.mp4` per flow via `scripts/run-android-maestro.sh`
 3. **`iOS E2E (Maestro + Simulator)`** (`macos-15` + Xcode 16 + iOS Simulator) — records H.264 `.mp4` per flow via `xcrun simctl io recordVideo`
-4. **`Deploy Maestro Mobile QA Hub to GitHub Pages`** — parses JUnit XML + embeds all 8 Android & iOS `.mp4` videos live:
+4. **`Deploy Maestro Mobile QA Hub to GitHub Pages`** — parses JUnit XML + embeds all 14 Android & iOS `.mp4` videos live:
 
 | Report                                                  | Live URL                                                                                                     |
 | :------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------- |
